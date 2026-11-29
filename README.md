@@ -224,29 +224,41 @@ swift-format-config-path: .swift-format
 ```
 
 - `layout`: Required since v0.4.0. Choose `single-package` or `layered`; add `layout: single-package` to existing configs. See [Project layouts](#project-layouts) for examples.
-- `modules-path`: The relative path to your Swift Package directory.
+- `modules-path`: The project-relative path to your package directory or layered-package root. Choose any directory name.
 - `swift-format-config-path`: The relative path to your `.swift-format` configuration.
 
 ### Project layouts
 
-`single-package` uses one package manifest to manage all modules. Set `modules-path: Modules`:
+Replace `<modules-directory>` with any project-relative directory name, such as `Modules` or `Layers`.
+
+`single-package` uses one package manifest to manage all modules:
+
+```yaml
+layout: single-package
+modules-path: <modules-directory>
+```
 
 ```text
 MyProject/
 ├── spm-kit-config.yaml
-└── Modules/
+└── <modules-directory>/
     ├── Package.swift
     └── Sources/
         ├── App/
         └── Core/
 ```
 
-`layered` gives each layer its own package manifest. Set `modules-path: Layers`:
+`layered` gives each layer its own package manifest:
+
+```yaml
+layout: layered
+modules-path: <modules-directory>
+```
 
 ```text
 MyProject/
 ├── spm-kit-config.yaml
-└── Layers/
+└── <modules-directory>/
     ├── App/
     │   ├── Package.swift
     │   └── Sources/
