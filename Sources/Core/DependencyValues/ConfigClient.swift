@@ -5,16 +5,21 @@
 //  Created by Jozef Lipovsky on 2025-12-18.
 //
 
-import Configuration
 import Dependencies
 import DependenciesMacros
 import Foundation
 import PathKit
-import SystemPackage
+import Yams
 
 /// A client for retrieving project configuration values from the 'spm-kit-config.yaml' file.
 @DependencyClient
 package struct ConfigClient: Sendable {
+    /// Retrieves the project layout from the configuration file.
+    /// - Parameters:
+    ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
+    /// - Returns: The project layout, defaulting to single-package when the key is absent.
+    package var layout: @Sendable (_ atConfigPath: Path) async throws -> ProjectLayout
+
     /// Retrieves the path to the modules directory from the configuration file.
     /// - Parameters:
     ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
@@ -32,13 +37,16 @@ extension ConfigClient: DependencyKey {
     /// The live implementation of `ConfigClient`.
     package static var liveValue: Self {
         Self(
+            layout: { configPath in
+                try projectConfig(at: configPath).layout
+            },
             modulesPath: { configPath in
-                let configReader = try await configReader(forConfigFileAt: configPath.systemPackageFilePath)
-                return try configReader.modulesPath(configPath: configPath)
+                let config = try projectConfig(at: configPath)
+                return try config.modulesPath(configPath: configPath)
             },
             swiftFormatConfigPath: { configPath in
-                let configReader = try await configReader(forConfigFileAt: configPath.systemPackageFilePath)
-                return try configReader.swiftFormatConfigPath(configPath: configPath)
+                let config = try projectConfig(at: configPath)
+                return try config.swiftFormatConfigPath(configPath: configPath)
             }
         )
     }
@@ -55,7 +63,7 @@ package extension DependencyValues {
 package extension ConfigClient {
     /// Errors that can be thrown by the ConfigClient.
     enum Error: LocalizedError, Equatable {
-        /// An error indicating that the ConfigReader initialization failed.
+        /// An error indicating that reading or decoding the configuration failed.
         case initializationFailed(underlyingError: String)
         /// An error indicating that the 'modules-path' key was not found in the configuration.
         case modulesPathNotFound
@@ -83,13 +91,9 @@ package extension ConfigClient {
     }
 }
 
-private extension ConfigReader {
+private extension ConfigClient.ProjectConfig {
     func modulesPath(configPath: Path) throws -> Path {
-        guard let configValue = string(forKey: "modules-path") else {
-            throw ConfigClient.Error.modulesPathNotFound
-        }
-
-        let modulesPath = configPath.parent() + configValue
+        let modulesPath = configPath.parent() + self.modulesPath
         guard modulesPath.exists else {
             throw ConfigClient.Error.modulesDirectoryNotFound(path: modulesPath.string)
         }
@@ -98,11 +102,7 @@ private extension ConfigReader {
     }
 
     func swiftFormatConfigPath(configPath: Path) throws -> Path {
-        guard let configValue = string(forKey: "swift-format-config-path") else {
-            throw ConfigClient.Error.swiftFormatConfigPathNotFound
-        }
-
-        let swiftFormatConfigPath = configPath.parent() + configValue
+        let swiftFormatConfigPath = configPath.parent() + self.swiftFormatConfigPath
         guard swiftFormatConfigPath.exists else {
             throw ConfigClient.Error.swiftFormatConfigNotFound(path: swiftFormatConfigPath.string)
         }
@@ -112,10 +112,38 @@ private extension ConfigReader {
 }
 
 private extension ConfigClient {
-    static func configReader(forConfigFileAt filePath: FilePath) async throws -> ConfigReader {
+    struct ProjectConfig: Decodable {
+        let layout: ProjectLayout
+        let modulesPath: String
+        let swiftFormatConfigPath: String
+
+        enum CodingKeys: String, CodingKey {
+            case layout
+            case modulesPath = "modules-path"
+            case swiftFormatConfigPath = "swift-format-config-path"
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            if container.contains(.layout) {
+                layout = try container.decode(ProjectLayout.self, forKey: .layout)
+            } else {
+                layout = .singlePackage
+            }
+            modulesPath = try container.decode(String.self, forKey: .modulesPath)
+            swiftFormatConfigPath = try container.decode(String.self, forKey: .swiftFormatConfigPath)
+        }
+    }
+
+    static func projectConfig(at configPath: Path) throws -> ProjectConfig {
         do {
-            let provider = try await FileProvider<YAMLSnapshot>(filePath: filePath)
-            return ConfigReader(provider: provider)
+            return try YAMLDecoder().decode(ProjectConfig.self, from: configPath.read(.utf8))
+        } catch DecodingError.keyNotFound(let key, _) where key.stringValue == "modules-path" {
+            throw Error.modulesPathNotFound
+        } catch DecodingError.keyNotFound(let key, _) where key.stringValue == "swift-format-config-path" {
+            throw Error.swiftFormatConfigPathNotFound
+        } catch let error as DecodingError {
+            throw Error.initializationFailed(underlyingError: String(describing: error))
         } catch {
             throw Error.initializationFailed(underlyingError: error.localizedDescription)
         }

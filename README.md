@@ -232,7 +232,7 @@ spm-kit was built using following open-source libraries:
 - [Noora](https://github.com/tuist/noora)
 - [PathKit](https://github.com/kylef/PathKit)
 - [Stencil](https://github.com/stencilproject/Stencil)
-- [Swift Configuration](https://github.com/apple/swift-configuration)
+- [Yams](https://github.com/jpsim/Yams)
 - [Swift Dependencies](https://github.com/pointfreeco/swift-dependencies)
 - [Swift Subprocess](https://github.com/swiftlang/swift-subprocess)
 - [Swift Syntax](https://github.com/swiftlang/swift-syntax)
