@@ -218,12 +218,57 @@ An LLM of your choice should also be able to execute spm-kit commands.
 spm-kit uses a `spm-kit-config.yaml` file to locate your project modules and configuration files.
 
 ```yaml
+layout: single-package
 modules-path: Modules
 swift-format-config-path: .swift-format
 ```
 
-- `modules-path`: The relative path to your Swift Package directory.
+- `layout`: Required since v0.4.0. Choose `single-package` or `layered`; add `layout: single-package` to existing configs. See [Project layouts](#project-layouts) for examples.
+- `modules-path`: The project-relative path to your package directory or layered-package root. Choose any directory name.
 - `swift-format-config-path`: The relative path to your `.swift-format` configuration.
+
+### Project layouts
+
+Replace `<modules-directory>` with any project-relative directory name, such as `Modules` or `Layers`.
+
+`single-package` uses one package manifest to manage all modules:
+
+```yaml
+layout: single-package
+modules-path: <modules-directory>
+```
+
+```text
+MyProject/
+├── spm-kit-config.yaml
+└── <modules-directory>/
+    ├── Package.swift
+    └── Sources/
+        ├── App/
+        └── Core/
+```
+
+`layered` gives each layer its own package manifest:
+
+```yaml
+layout: layered
+modules-path: <modules-directory>
+```
+
+```text
+MyProject/
+├── spm-kit-config.yaml
+└── <modules-directory>/
+    ├── App/
+    │   ├── Package.swift
+    │   └── Sources/
+    ├── Core/
+    │   ├── Package.swift
+    │   └── Sources/
+    └── Features/
+        ├── Package.swift
+        └── Sources/
+```
 
 ## Dependencies
 
@@ -232,7 +277,7 @@ spm-kit was built using following open-source libraries:
 - [Noora](https://github.com/tuist/noora)
 - [PathKit](https://github.com/kylef/PathKit)
 - [Stencil](https://github.com/stencilproject/Stencil)
-- [Swift Configuration](https://github.com/apple/swift-configuration)
+- [Yams](https://github.com/jpsim/Yams)
 - [Swift Dependencies](https://github.com/pointfreeco/swift-dependencies)
 - [Swift Subprocess](https://github.com/swiftlang/swift-subprocess)
 - [Swift Syntax](https://github.com/swiftlang/swift-syntax)

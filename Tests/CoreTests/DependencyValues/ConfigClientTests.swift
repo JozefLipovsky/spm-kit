@@ -13,6 +13,191 @@ import Testing
 
 @Suite("ConfigClient Tests", .tags(.integration))
 struct ConfigClientTests {
+    @Test("layout - when key is missing - throws layoutNotFound error")
+    func layout_whenKeyIsMissing_throwsLayoutNotFoundError() async throws {
+        try await withDependencies {
+            $0.configClient = .liveValue
+        } operation: {
+            // Given
+            let tempPath = try Path.uniqueTemporary()
+            defer { try? tempPath.delete() }
+
+            let configPath = tempPath + "spm-kit-config.yaml"
+            try configPath.write(
+                """
+                layuot: layered
+                modules-path: ./Layers
+                swift-format-config-path: .swift-format
+                """
+            )
+
+            @Dependency(\.configClient) var sut
+
+            let error = await #expect(throws: ConfigClient.Error.self) {
+                // When
+                _ = try await sut.layout(atConfigPath: configPath)
+            }
+
+            // Then
+            #expect(error == .layoutNotFound)
+        }
+    }
+
+    @Test("layout - with single-package config - returns single-package layout")
+    func layout_withSinglePackageConfig_returnsSinglePackageLayout() async throws {
+        try await withDependencies {
+            $0.configClient = .liveValue
+        } operation: {
+            // Given
+            let tempPath = try Path.uniqueTemporary()
+            defer { try? tempPath.delete() }
+
+            let configPath = tempPath + "spm-kit-config.yaml"
+            try configPath.write(
+                """
+                layout: single-package
+                modules-path: ./Modules
+                swift-format-config-path: .swift-format
+                """
+            )
+
+            @Dependency(\.configClient) var sut
+
+            // When
+            let result = try await sut.layout(atConfigPath: configPath)
+
+            // Then
+            #expect(result == .singlePackage)
+        }
+    }
+
+    @Test("layout - with layered config - returns layered layout")
+    func layout_withLayeredConfig_returnsLayeredLayout() async throws {
+        try await withDependencies {
+            $0.configClient = .liveValue
+        } operation: {
+            // Given
+            let tempPath = try Path.uniqueTemporary()
+            defer { try? tempPath.delete() }
+
+            let configPath = tempPath + "spm-kit-config.yaml"
+            try configPath.write(
+                """
+                layout: layered
+                modules-path: ./Layers
+                swift-format-config-path: .swift-format
+                """
+            )
+
+            @Dependency(\.configClient) var sut
+
+            // When
+            let result = try await sut.layout(atConfigPath: configPath)
+
+            // Then
+            #expect(result == .layered)
+        }
+    }
+
+    @Test("layout - with unsupported value - throws initializationFailed error")
+    func layout_withUnsupportedValue_throwsInitializationFailedError() async throws {
+        try await withDependencies {
+            $0.configClient = .liveValue
+        } operation: {
+            // Given
+            let tempPath = try Path.uniqueTemporary()
+            defer { try? tempPath.delete() }
+
+            let configPath = tempPath + "spm-kit-config.yaml"
+            try configPath.write(
+                """
+                layout: unknown
+                modules-path: ./Modules
+                swift-format-config-path: .swift-format
+                """
+            )
+
+            @Dependency(\.configClient) var sut
+
+            let error = await #expect(throws: ConfigClient.Error.self) {
+                // When
+                _ = try await sut.layout(atConfigPath: configPath)
+            }
+
+            // Then
+            switch error {
+                case .initializationFailed:
+                    break
+                default:
+                    Issue.record("Expected initializationFailed error.")
+            }
+        }
+    }
+
+    @Test("layout - with null value - throws initializationFailed error")
+    func layout_withNullValue_throwsInitializationFailedError() async throws {
+        try await withDependencies {
+            $0.configClient = .liveValue
+        } operation: {
+            // Given
+            let tempPath = try Path.uniqueTemporary()
+            defer { try? tempPath.delete() }
+
+            let configPath = tempPath + "spm-kit-config.yaml"
+            try configPath.write(
+                """
+                layout: null
+                modules-path: ./Modules
+                swift-format-config-path: .swift-format
+                """
+            )
+
+            @Dependency(\.configClient) var sut
+
+            let error = await #expect(throws: ConfigClient.Error.self) {
+                // When
+                _ = try await sut.layout(atConfigPath: configPath)
+            }
+
+            // Then
+            switch error {
+                case .initializationFailed:
+                    break
+                default:
+                    Issue.record("Expected initializationFailed error.")
+            }
+        }
+    }
+
+    @Test("layout - when YAML is malformed - throws initializationFailed error")
+    func layout_whenYAMLIsMalformed_throwsInitializationFailedError() async throws {
+        try await withDependencies {
+            $0.configClient = .liveValue
+        } operation: {
+            // Given
+            let tempPath = try Path.uniqueTemporary()
+            defer { try? tempPath.delete() }
+
+            let configPath = tempPath + "spm-kit-config.yaml"
+            try configPath.write("layout: [")
+
+            @Dependency(\.configClient) var sut
+
+            let error = await #expect(throws: ConfigClient.Error.self) {
+                // When
+                _ = try await sut.layout(atConfigPath: configPath)
+            }
+
+            // Then
+            switch error {
+                case .initializationFailed:
+                    break
+                default:
+                    Issue.record("Expected initializationFailed error.")
+            }
+        }
+    }
+
     @Test("modulesPath - with valid config - returns absolute path to modules directory")
     func modulesPath_withValidConfig_returnsAbsolutePathToModulesDirectory() async throws {
         try await withDependencies {
@@ -25,6 +210,7 @@ struct ConfigClientTests {
             let configPath = tempPath + "spm-kit-config.yaml"
             try configPath.write(
                 """
+                layout: single-package
                 modules-path: ./Modules
                 swift-format-config-path: .swift-format
                 """
@@ -55,6 +241,7 @@ struct ConfigClientTests {
             let configPath = tempPath + "spm-kit-config.yaml"
             try configPath.write(
                 """
+                layout: single-package
                 modules-path: ./Missing
                 swift-format-config-path: .swift-format
                 """
@@ -138,6 +325,7 @@ struct ConfigClientTests {
             let configPath = tempPath + "spm-kit-config.yaml"
             try configPath.write(
                 """
+                layout: single-package
                 modules-path: ./Modules
                 swift-format-config-path: .swift-format
                 """
@@ -168,6 +356,7 @@ struct ConfigClientTests {
             let configPath = tempPath + "spm-kit-config.yaml"
             try configPath.write(
                 """
+                layout: single-package
                 modules-path: ./Modules
                 swift-format-config-path: .swift-format
                 """
@@ -225,6 +414,25 @@ struct ConfigClientErrorTests {
 
         // Then
         #expect(sut.errorDescription == "Failed to initialize configuration: Stub error")
+    }
+
+    @Test("errorDescription - with layoutNotFound - returns correctly formatted message")
+    func errorDescription_withLayoutNotFound_returnsCorrectlyFormattedMessage() {
+        // Given, When
+        let sut = ConfigClient.Error.layoutNotFound
+
+        // Then
+        #expect(
+            sut.errorDescription
+                == """
+                Missing required 'layout' in spm-kit-config.yaml. It selects project structure.
+                Add one of the following options:
+                  layout: single-package
+                  layout: layered
+                If the key is present, check its spelling.
+                See https://github.com/JozefLipovsky/spm-kit#project-layouts for examples.
+                """
+        )
     }
 
     @Test("errorDescription - with modulesPathNotFound - returns correctly formatted message")
