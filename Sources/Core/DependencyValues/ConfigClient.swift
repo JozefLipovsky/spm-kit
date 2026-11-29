@@ -17,7 +17,7 @@ package struct ConfigClient: Sendable {
     /// Retrieves the project layout from the configuration file.
     /// - Parameters:
     ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
-    /// - Returns: The project layout, defaulting to single-package when the key is absent.
+    /// - Returns: The project layout specified in the configuration file.
     package var layout: @Sendable (_ atConfigPath: Path) async throws -> ProjectLayout
 
     /// Retrieves the path to the modules directory from the configuration file.
@@ -65,6 +65,8 @@ package extension ConfigClient {
     enum Error: LocalizedError, Equatable {
         /// An error indicating that reading or decoding the configuration failed.
         case initializationFailed(underlyingError: String)
+        /// An error indicating that the 'layout' key was not found in the configuration.
+        case layoutNotFound
         /// An error indicating that the 'modules-path' key was not found in the configuration.
         case modulesPathNotFound
         /// An error indicating that the resolved modules directory path does not exist.
@@ -78,6 +80,15 @@ package extension ConfigClient {
             switch self {
                 case .initializationFailed(let underlyingError):
                     return "Failed to initialize configuration: \(underlyingError)"
+                case .layoutNotFound:
+                    return """
+                        Missing required 'layout' in spm-kit-config.yaml. It selects project structure.
+                        Add one of the following options:
+                          layout: single-package
+                          layout: layered
+                        If the key is present, check its spelling.
+                        See https://github.com/JozefLipovsky/spm-kit#project-layouts for examples.
+                        """
                 case .modulesPathNotFound:
                     return "Could not find a 'modules-path' in the spm-kit-config.yaml configuration."
                 case .modulesDirectoryNotFound(let path):
@@ -125,19 +136,17 @@ private extension ConfigClient {
 
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            if container.contains(.layout) {
-                layout = try container.decode(ProjectLayout.self, forKey: .layout)
-            } else {
-                layout = .singlePackage
-            }
             modulesPath = try container.decode(String.self, forKey: .modulesPath)
             swiftFormatConfigPath = try container.decode(String.self, forKey: .swiftFormatConfigPath)
+            layout = try container.decode(ProjectLayout.self, forKey: .layout)
         }
     }
 
     static func projectConfig(at configPath: Path) throws -> ProjectConfig {
         do {
             return try YAMLDecoder().decode(ProjectConfig.self, from: configPath.read(.utf8))
+        } catch DecodingError.keyNotFound(let key, _) where key.stringValue == "layout" {
+            throw Error.layoutNotFound
         } catch DecodingError.keyNotFound(let key, _) where key.stringValue == "modules-path" {
             throw Error.modulesPathNotFound
         } catch DecodingError.keyNotFound(let key, _) where key.stringValue == "swift-format-config-path" {

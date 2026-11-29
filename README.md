@@ -218,12 +218,45 @@ An LLM of your choice should also be able to execute spm-kit commands.
 spm-kit uses a `spm-kit-config.yaml` file to locate your project modules and configuration files.
 
 ```yaml
+layout: single-package
 modules-path: Modules
 swift-format-config-path: .swift-format
 ```
 
+- `layout`: Required since v0.4.0. Choose `single-package` or `layered`; add `layout: single-package` to existing configs. See [Project layouts](#project-layouts) for examples.
 - `modules-path`: The relative path to your Swift Package directory.
 - `swift-format-config-path`: The relative path to your `.swift-format` configuration.
+
+### Project layouts
+
+`single-package` uses one package manifest to manage all modules. Set `modules-path: Modules`:
+
+```text
+MyProject/
+├── spm-kit-config.yaml
+└── Modules/
+    ├── Package.swift
+    └── Sources/
+        ├── App/
+        └── Core/
+```
+
+`layered` gives each layer its own package manifest. Set `modules-path: Layers`:
+
+```text
+MyProject/
+├── spm-kit-config.yaml
+└── Layers/
+    ├── App/
+    │   ├── Package.swift
+    │   └── Sources/
+    ├── Core/
+    │   ├── Package.swift
+    │   └── Sources/
+    └── Features/
+        ├── Package.swift
+        └── Sources/
+```
 
 ## Dependencies
 
