@@ -142,8 +142,6 @@ private extension ConfigClient {
             throw Error.modulesPathNotFound
         } catch DecodingError.keyNotFound(let key, _) where key.stringValue == "swift-format-config-path" {
             throw Error.swiftFormatConfigPathNotFound
-        } catch let error as DecodingError {
-            throw Error.initializationFailed(underlyingError: String(describing: error))
         } catch {
             throw Error.initializationFailed(underlyingError: error.localizedDescription)
         }

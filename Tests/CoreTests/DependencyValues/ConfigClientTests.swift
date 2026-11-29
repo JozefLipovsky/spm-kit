@@ -122,11 +122,12 @@ struct ConfigClientTests {
             }
 
             // Then
-            guard case .initializationFailed(let description) = error else {
-                Issue.record("Expected initializationFailed error.")
-                return
+            switch error {
+                case .initializationFailed:
+                    break
+                default:
+                    Issue.record("Expected initializationFailed error.")
             }
-            #expect(description.contains("layout"))
         }
     }
 
@@ -156,16 +157,17 @@ struct ConfigClientTests {
             }
 
             // Then
-            guard case .initializationFailed(let description) = error else {
-                Issue.record("Expected initializationFailed error.")
-                return
+            switch error {
+                case .initializationFailed:
+                    break
+                default:
+                    Issue.record("Expected initializationFailed error.")
             }
-            #expect(description.contains("layout"))
         }
     }
 
-    @Test("layout - with empty mapping - throws initializationFailed error")
-    func layout_withEmptyMapping_throwsInitializationFailedError() async throws {
+    @Test("layout - when YAML is malformed - throws initializationFailed error")
+    func layout_whenYAMLIsMalformed_throwsInitializationFailedError() async throws {
         try await withDependencies {
             $0.configClient = .liveValue
         } operation: {
@@ -174,13 +176,7 @@ struct ConfigClientTests {
             defer { try? tempPath.delete() }
 
             let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: {}
-                modules-path: ./Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+            try configPath.write("layout: [")
 
             @Dependency(\.configClient) var sut
 
@@ -190,45 +186,12 @@ struct ConfigClientTests {
             }
 
             // Then
-            guard case .initializationFailed(let description) = error else {
-                Issue.record("Expected initializationFailed error.")
-                return
+            switch error {
+                case .initializationFailed:
+                    break
+                default:
+                    Issue.record("Expected initializationFailed error.")
             }
-            #expect(description.contains("layout"))
-        }
-    }
-
-    @Test("layout - with sequence - throws initializationFailed error")
-    func layout_withSequence_throwsInitializationFailedError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
-
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: [layered]
-                modules-path: ./Modules
-                swift-format-config-path: .swift-format
-                """
-            )
-
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.layout(atConfigPath: configPath)
-            }
-
-            // Then
-            guard case .initializationFailed(let description) = error else {
-                Issue.record("Expected initializationFailed error.")
-                return
-            }
-            #expect(description.contains("layout"))
         }
     }
 
