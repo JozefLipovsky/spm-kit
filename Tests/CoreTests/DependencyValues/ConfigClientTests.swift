@@ -218,6 +218,7 @@ struct ConfigClientTests {
 
             let modulesPath = tempPath + "Modules"
             try modulesPath.mkpath()
+            try (modulesPath + "Package.swift").write("")
 
             @Dependency(\.configClient) var sut
 
