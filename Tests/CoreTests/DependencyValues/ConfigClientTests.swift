@@ -26,7 +26,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layuot: layered
-                modules-path: ./Layers
+                modules-path: Layers
                 swift-format-config-path: .swift-format
                 """
             )
@@ -56,7 +56,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: single-package
-                modules-path: ./Modules
+                modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -84,7 +84,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: layered
-                modules-path: ./Layers
+                modules-path: Layers
                 swift-format-config-path: .swift-format
                 """
             )
@@ -112,7 +112,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: unknown
-                modules-path: ./Modules
+                modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -147,7 +147,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: null
-                modules-path: ./Modules
+                modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -211,7 +211,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: single-package
-                modules-path: ./Modules
+                modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -243,7 +243,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: single-package
-                modules-path: ./Missing
+                modules-path: Missing
                 swift-format-config-path: .swift-format
                 """
             )
@@ -297,7 +297,7 @@ struct ConfigClientTests {
             let configPath = tempPath + "spm-kit-config.yaml"
             try configPath.write(
                 """
-                invalid-modules-path: ./Modules
+                invalid-modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -327,7 +327,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: single-package
-                modules-path: ./Modules
+                modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -358,7 +358,7 @@ struct ConfigClientTests {
             try configPath.write(
                 """
                 layout: single-package
-                modules-path: ./Modules
+                modules-path: Modules
                 swift-format-config-path: .swift-format
                 """
             )
@@ -388,7 +388,7 @@ struct ConfigClientTests {
             let configPath = tempPath + "spm-kit-config.yaml"
             try configPath.write(
                 """
-                modules-path: ./Modules
+                modules-path: Modules
                 invalid-swift-format-config-path: .swift-format
                 """
             )
