@@ -8,17 +8,12 @@
 import Core
 import Dependencies
 import DependenciesTestSupport
+import Foundation
 import PathKit
 import TestHelpers
 import Testing
 
-@Suite(
-    "ConfigClient Tests",
-    .tags(.integration),
-    .dependencies {
-        $0.configClient = .liveValue
-    }
-)
+@Suite("ConfigClient Tests", .tags(.integration), .dependencies { $0.configClient = .liveValue } )
 struct ConfigClientTests {
     @Dependency(\.configClient) var sut
 
@@ -28,14 +23,7 @@ struct ConfigClientTests {
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
 
-        let configPath = tempPath + "spm-kit-config.yaml"
-        try configPath.write(
-            """
-            layuot: layered
-            modules-path: Layers
-            swift-format-config-path: .swift-format
-            """
-        )
+        let configPath = try writeMalformedConfigFixture(at: tempPath, malformation: .misspelledLayoutKey)
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
@@ -82,14 +70,7 @@ struct ConfigClientTests {
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
 
-        let configPath = tempPath + "spm-kit-config.yaml"
-        try configPath.write(
-            """
-            layout: unknown
-            modules-path: Modules
-            swift-format-config-path: .swift-format
-            """
-        )
+        let configPath = try writeMalformedConfigFixture(at: tempPath, malformation: .unsupportedLayout)
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
@@ -111,14 +92,7 @@ struct ConfigClientTests {
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
 
-        let configPath = tempPath + "spm-kit-config.yaml"
-        try configPath.write(
-            """
-            layout: null
-            modules-path: Modules
-            swift-format-config-path: .swift-format
-            """
-        )
+        let configPath = try writeMalformedConfigFixture(at: tempPath, malformation: .nullLayout)
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
@@ -140,8 +114,7 @@ struct ConfigClientTests {
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
 
-        let configPath = tempPath + "spm-kit-config.yaml"
-        try configPath.write("layout: [")
+        let configPath = try writeMalformedConfigFixture(at: tempPath, malformation: .malformedYAML)
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
@@ -217,13 +190,7 @@ struct ConfigClientTests {
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
 
-        let configPath = tempPath + "spm-kit-config.yaml"
-        try configPath.write(
-            """
-            invalid-modules-path: Modules
-            swift-format-config-path: .swift-format
-            """
-        )
+        let configPath = try writeMalformedConfigFixture(at: tempPath, malformation: .missingModulesPath)
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
@@ -480,13 +447,7 @@ struct ConfigClientTests {
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
 
-        let configPath = tempPath + "spm-kit-config.yaml"
-        try configPath.write(
-            """
-            modules-path: Modules
-            invalid-swift-format-config-path: .swift-format
-            """
-        )
+        let configPath = try writeMalformedConfigFixture(at: tempPath, malformation: .missingSwiftFormatConfigPath)
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
@@ -496,8 +457,42 @@ struct ConfigClientTests {
         // Then
         #expect(error == .swiftFormatConfigPathNotFound)
     }
+}
 
-    private func writeConfigFixture(
+private extension ConfigClientTests {
+    enum ConfigMalformation {
+        case misspelledLayoutKey
+        case unsupportedLayout
+        case nullLayout
+        case malformedYAML
+        case missingModulesPath
+        case missingSwiftFormatConfigPath
+    }
+
+    func writeMalformedConfigFixture(at projectPath: Path, malformation: ConfigMalformation) throws -> Path {
+        let configPath = try writeConfigFixture(at: projectPath, layout: .singlePackage)
+        var yaml: String = try configPath.read(.utf8)
+
+        switch malformation {
+            case .misspelledLayoutKey:
+                yaml = yaml.replacingOccurrences(of: "layout:", with: "layuot:")
+            case .unsupportedLayout:
+                yaml = yaml.replacingOccurrences(of: "layout: single-package", with: "layout: unknown")
+            case .nullLayout:
+                yaml = yaml.replacingOccurrences(of: "layout: single-package", with: "layout: null")
+            case .malformedYAML:
+                yaml = "layout: ["
+            case .missingModulesPath:
+                yaml = yaml.replacingOccurrences(of: "modules-path: Modules\n", with: "")
+            case .missingSwiftFormatConfigPath:
+                yaml = yaml.replacingOccurrences(of: "swift-format-config-path: .swift-format", with: "")
+        }
+
+        try configPath.write(yaml)
+        return configPath
+    }
+
+    func writeConfigFixture(
         at projectPath: Path,
         layout: ProjectLayout,
         modulesPath: String = "Modules"
