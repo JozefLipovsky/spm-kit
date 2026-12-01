@@ -20,7 +20,7 @@ package struct ConfigClient: Sendable {
     /// - Returns: The project layout specified in the configuration file.
     package var layout: @Sendable (_ atConfigPath: Path) async throws -> ProjectLayout
 
-    /// Retrieves the path to the modules directory from the configuration file.
+    /// Resolves the modules directory and validates its structure against the configured layout.
     /// - Parameters:
     ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
     /// - Returns: The absolute path to the modules directory.
@@ -71,6 +71,12 @@ package extension ConfigClient {
         case modulesPathNotFound
         /// An error indicating that the resolved modules directory path does not exist.
         case modulesDirectoryNotFound(path: String)
+        /// An error indicating that the single-package manifest is missing or is not a file.
+        case packageManifestNotFound(path: String)
+        /// An error indicating that a layered project contains a manifest at its modules root.
+        case unexpectedRootManifest(path: String)
+        /// An error indicating that a layered project has no immediate child packages.
+        case layerPackagesNotFound(path: String)
         /// An error indicating that the resolved Swift format config file path does not exist.
         case swiftFormatConfigNotFound(path: String)
         /// An error indicating that the 'swift-format-config-path' key was not found in the configuration.
@@ -93,6 +99,18 @@ package extension ConfigClient {
                     return "Could not find a 'modules-path' in the spm-kit-config.yaml configuration."
                 case .modulesDirectoryNotFound(let path):
                     return "The modules directory at '\(path)' could not be found."
+                case .packageManifestNotFound(let path):
+                    return "The 'single-package' layout requires a Package.swift file at '\(path)'."
+                case .unexpectedRootManifest(let path):
+                    return """
+                        The 'layered' layout does not allow Package.swift at '\(path)'.
+                        Each layer must contain its own manifest.
+                        """
+                case .layerPackagesNotFound(let path):
+                    return """
+                        The 'layered' layout requires at least one immediate child package directory
+                        containing Package.swift in '\(path)'.
+                        """
                 case .swiftFormatConfigNotFound(let path):
                     return "The Swift format config file at '\(path)' could not be found."
                 case .swiftFormatConfigPathNotFound:
@@ -105,8 +123,30 @@ package extension ConfigClient {
 private extension ConfigClient.ProjectConfig {
     func modulesPath(configPath: Path) throws -> Path {
         let modulesPath = configPath.parent() + self.modulesPath
-        guard modulesPath.exists else {
+        guard modulesPath.isDirectory else {
             throw ConfigClient.Error.modulesDirectoryNotFound(path: modulesPath.string)
+        }
+
+        let manifestPath = modulesPath + "Package.swift"
+
+        switch layout {
+            case .singlePackage:
+                guard manifestPath.isFile else {
+                    throw ConfigClient.Error.packageManifestNotFound(path: manifestPath.string)
+                }
+
+            case .layered:
+                guard !manifestPath.exists else {
+                    throw ConfigClient.Error.unexpectedRootManifest(path: manifestPath.string)
+                }
+
+                let hasLayerPackages = try modulesPath.children().contains {
+                    $0.isDirectory && ($0 + "Package.swift").isFile
+                }
+
+                guard hasLayerPackages else {
+                    throw ConfigClient.Error.layerPackagesNotFound(path: modulesPath.string)
+                }
         }
 
         return modulesPath
