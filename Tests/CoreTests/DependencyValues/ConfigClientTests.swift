@@ -7,402 +7,510 @@
 
 import Core
 import Dependencies
+import DependenciesTestSupport
 import PathKit
 import TestHelpers
 import Testing
 
-@Suite("ConfigClient Tests", .tags(.integration))
+@Suite(
+    "ConfigClient Tests",
+    .tags(.integration),
+    .dependencies {
+        $0.configClient = .liveValue
+    }
+)
 struct ConfigClientTests {
+    @Dependency(\.configClient) var sut
+
     @Test("layout - when key is missing - throws layoutNotFound error")
     func layout_whenKeyIsMissing_throwsLayoutNotFoundError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layuot: layered
-                modules-path: Layers
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = tempPath + "spm-kit-config.yaml"
+        try configPath.write(
+            """
+            layuot: layered
+            modules-path: Layers
+            swift-format-config-path: .swift-format
+            """
+        )
 
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.layout(atConfigPath: configPath)
-            }
-
-            // Then
-            #expect(error == .layoutNotFound)
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.layout(atConfigPath: configPath)
         }
+
+        // Then
+        #expect(error == .layoutNotFound)
     }
 
     @Test("layout - with single-package config - returns single-package layout")
     func layout_withSinglePackageConfig_returnsSinglePackageLayout() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: single-package
-                modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
 
-            @Dependency(\.configClient) var sut
+        // When
+        let result = try await sut.layout(atConfigPath: configPath)
 
-            // When
-            let result = try await sut.layout(atConfigPath: configPath)
-
-            // Then
-            #expect(result == .singlePackage)
-        }
+        // Then
+        #expect(result == .singlePackage)
     }
 
     @Test("layout - with layered config - returns layered layout")
     func layout_withLayeredConfig_returnsLayeredLayout() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: layered
-                modules-path: Layers
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered, modulesPath: "Layers")
 
-            @Dependency(\.configClient) var sut
+        // When
+        let result = try await sut.layout(atConfigPath: configPath)
 
-            // When
-            let result = try await sut.layout(atConfigPath: configPath)
-
-            // Then
-            #expect(result == .layered)
-        }
+        // Then
+        #expect(result == .layered)
     }
 
     @Test("layout - with unsupported value - throws initializationFailed error")
     func layout_withUnsupportedValue_throwsInitializationFailedError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: unknown
-                modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = tempPath + "spm-kit-config.yaml"
+        try configPath.write(
+            """
+            layout: unknown
+            modules-path: Modules
+            swift-format-config-path: .swift-format
+            """
+        )
 
-            @Dependency(\.configClient) var sut
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.layout(atConfigPath: configPath)
+        }
 
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.layout(atConfigPath: configPath)
-            }
-
-            // Then
-            switch error {
-                case .initializationFailed:
-                    break
-                default:
-                    Issue.record("Expected initializationFailed error.")
-            }
+        // Then
+        switch error {
+            case .initializationFailed:
+                break
+            default:
+                Issue.record("Expected initializationFailed error.")
         }
     }
 
     @Test("layout - with null value - throws initializationFailed error")
     func layout_withNullValue_throwsInitializationFailedError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: null
-                modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = tempPath + "spm-kit-config.yaml"
+        try configPath.write(
+            """
+            layout: null
+            modules-path: Modules
+            swift-format-config-path: .swift-format
+            """
+        )
 
-            @Dependency(\.configClient) var sut
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.layout(atConfigPath: configPath)
+        }
 
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.layout(atConfigPath: configPath)
-            }
-
-            // Then
-            switch error {
-                case .initializationFailed:
-                    break
-                default:
-                    Issue.record("Expected initializationFailed error.")
-            }
+        // Then
+        switch error {
+            case .initializationFailed:
+                break
+            default:
+                Issue.record("Expected initializationFailed error.")
         }
     }
 
     @Test("layout - when YAML is malformed - throws initializationFailed error")
     func layout_whenYAMLIsMalformed_throwsInitializationFailedError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write("layout: [")
+        let configPath = tempPath + "spm-kit-config.yaml"
+        try configPath.write("layout: [")
 
-            @Dependency(\.configClient) var sut
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.layout(atConfigPath: configPath)
+        }
 
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.layout(atConfigPath: configPath)
-            }
-
-            // Then
-            switch error {
-                case .initializationFailed:
-                    break
-                default:
-                    Issue.record("Expected initializationFailed error.")
-            }
+        // Then
+        switch error {
+            case .initializationFailed:
+                break
+            default:
+                Issue.record("Expected initializationFailed error.")
         }
     }
 
     @Test("modulesPath - with valid config - returns absolute path to modules directory")
     func modulesPath_withValidConfig_returnsAbsolutePathToModulesDirectory() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: single-package
-                modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
+        let modulesPath = tempPath + "Modules"
+        try modulesPath.mkpath()
+        try (modulesPath + "Package.swift").write("")
 
-            let modulesPath = tempPath + "Modules"
-            try modulesPath.mkpath()
-            try (modulesPath + "Package.swift").write("")
+        // When
+        let result = try await sut.modulesPath(atConfigPath: configPath)
 
-            @Dependency(\.configClient) var sut
-
-            // When
-            let result = try await sut.modulesPath(atConfigPath: configPath)
-
-            // Then
-            #expect(result == modulesPath)
-        }
+        // Then
+        #expect(result == modulesPath)
     }
 
     @Test("modulesPath - when modules directory does not exist - throws modulesDirectoryNotFound error")
     func modulesPath_whenModulesDirectoryDoesNotExist_throwsModulesDirectoryNotFoundError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: single-package
-                modules-path: Missing
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage, modulesPath: "Missing")
 
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.modulesPath(atConfigPath: configPath)
-            }
-
-            // Then
-            let expectedPath = (tempPath + "Missing").string
-            #expect(error == .modulesDirectoryNotFound(path: expectedPath))
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
         }
+
+        // Then
+        let expectedPath = (tempPath + "Missing").string
+        #expect(error == .modulesDirectoryNotFound(path: expectedPath))
     }
 
     @Test("modulesPath - when config file not found - throws initializationFailed error")
     func modulesPath_whenConfigFileNotFound_throwsInitializationFailedError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "non-existent.yaml"
+        let configPath = tempPath + "non-existent.yaml"
 
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.modulesPath(atConfigPath: configPath)
-            }
-
-            // Then
-            let errorDescription = try #require(error?.localizedDescription)
-            #expect(errorDescription.contains("Failed to initialize configuration"))
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
         }
+
+        // Then
+        let errorDescription = try #require(error?.localizedDescription)
+        #expect(errorDescription.contains("Failed to initialize configuration"))
     }
 
     @Test("modulesPath - when modules-path key is missing - throws modulesPathNotFound error")
     func modulesPath_whenKeyMissing_throwsModulesPathNotFoundError() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                invalid-modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = tempPath + "spm-kit-config.yaml"
+        try configPath.write(
+            """
+            invalid-modules-path: Modules
+            swift-format-config-path: .swift-format
+            """
+        )
 
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.modulesPath(atConfigPath: configPath)
-            }
-
-            // Then
-            #expect(error == .modulesPathNotFound)
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
         }
+
+        // Then
+        #expect(error == .modulesPathNotFound)
+    }
+
+    @Test("modulesPath - when modules path is a file - throws modulesDirectoryNotFound error")
+    func modulesPath_whenModulesPathIsAFile_throwsModulesDirectoryNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
+        let modulesPath = tempPath + "Modules"
+        try modulesPath.write("")
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .modulesDirectoryNotFound(path: modulesPath.string))
+    }
+
+    @Test("modulesPath - when single-package manifest is missing - throws packageManifestNotFound error")
+    func modulesPath_whenSinglePackageManifestIsMissing_throwsPackageManifestNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
+        let modulesPath = tempPath + "Modules"
+        try modulesPath.mkpath()
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        let expectedPath = (modulesPath + "Package.swift").string
+        #expect(error == .packageManifestNotFound(path: expectedPath))
+    }
+
+    @Test("modulesPath - when single-package contains only a child package - throws packageManifestNotFound error")
+    func modulesPath_whenSinglePackageContainsOnlyAChildPackage_throwsPackageManifestNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
+        let modulesPath = tempPath + "Modules"
+        let childPath = modulesPath + "Core"
+        try childPath.mkpath()
+        try (childPath + "Package.swift").write("")
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        let expectedPath = (modulesPath + "Package.swift").string
+        #expect(error == .packageManifestNotFound(path: expectedPath))
+    }
+
+    @Test("modulesPath - when single-package manifest is a directory - throws packageManifestNotFound error")
+    func modulesPath_whenSinglePackageManifestIsADirectory_throwsPackageManifestNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
+        let manifestPath = tempPath + "Modules/Package.swift"
+        try manifestPath.mkpath()
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .packageManifestNotFound(path: manifestPath.string))
+    }
+
+    @Test("modulesPath - with valid layered structure and unrelated entries - returns modules root")
+    func modulesPath_withValidLayeredStructureAndUnrelatedEntries_returnsModulesRoot() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered)
+        let modulesPath = tempPath + "Modules"
+        try (modulesPath + "Core").mkpath()
+        try (modulesPath + "Core/Package.swift").write("")
+        try (modulesPath + "Features").mkpath()
+        try (modulesPath + "Features/Package.swift").write("")
+        try (modulesPath + "Documentation").mkpath()
+        try (modulesPath + "README.md").write("")
+
+        // When
+        let result = try await sut.modulesPath(atConfigPath: configPath)
+
+        // Then
+        #expect(result == modulesPath)
+    }
+
+    @Test(
+        "modulesPath - when layered root has a manifest alongside a child package - throws unexpectedRootManifest error"
+    )
+    func modulesPath_whenLayeredRootHasManifest_throwsUnexpectedRootManifestError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered)
+        let modulesPath = tempPath + "Modules"
+        try (modulesPath + "Core").mkpath()
+        try (modulesPath + "Core/Package.swift").write("")
+        let manifestPath = modulesPath + "Package.swift"
+        try manifestPath.write("")
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .unexpectedRootManifest(path: manifestPath.string))
+    }
+
+    @Test("modulesPath - when layered root is empty - throws layerPackagesNotFound error")
+    func modulesPath_whenLayeredRootIsEmpty_throwsLayerPackagesNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered)
+        let modulesPath = tempPath + "Modules"
+        try modulesPath.mkpath()
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .layerPackagesNotFound(path: modulesPath.string))
+    }
+
+    @Test("modulesPath - when layered root contains only unrelated entries - throws layerPackagesNotFound error")
+    func modulesPath_whenLayeredRootContainsOnlyUnrelatedEntries_throwsLayerPackagesNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered)
+        let modulesPath = tempPath + "Modules"
+        try (modulesPath + "Documentation").mkpath()
+        try (modulesPath + "README.md").write("")
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .layerPackagesNotFound(path: modulesPath.string))
+    }
+
+    @Test("modulesPath - when layered package is nested too deeply - throws layerPackagesNotFound error")
+    func modulesPath_whenLayeredPackageIsNestedTooDeeply_throwsLayerPackagesNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered)
+        let modulesPath = tempPath + "Modules"
+        let nestedPackagePath = modulesPath + "Group/Core"
+        try nestedPackagePath.mkpath()
+        try (nestedPackagePath + "Package.swift").write("")
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .layerPackagesNotFound(path: modulesPath.string))
+    }
+
+    @Test("modulesPath - when layered child manifest is a directory - throws layerPackagesNotFound error")
+    func modulesPath_whenLayeredChildManifestIsADirectory_throwsLayerPackagesNotFoundError() async throws {
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered)
+        let modulesPath = tempPath + "Modules"
+        try (modulesPath + "Core/Package.swift").mkpath()
+
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.modulesPath(atConfigPath: configPath)
+        }
+
+        // Then
+        #expect(error == .layerPackagesNotFound(path: modulesPath.string))
     }
 
     @Test("swiftFormatConfigPath - with valid config - returns absolute path to swift format config file")
     func swiftFormatConfigPath_withValidConfig_returnsAbsolutePathToSwiftFormatConfigFile() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: single-package
-                modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
+        let swiftFormatConfigPath = tempPath + ".swift-format"
+        try swiftFormatConfigPath.write("some swift format config content")
 
-            let swiftFormatConfigPath = tempPath + ".swift-format"
-            try swiftFormatConfigPath.write("some swift format config content")
+        // When
+        let result = try await sut.swiftFormatConfigPath(atConfigPath: configPath)
 
-            @Dependency(\.configClient) var sut
-
-            // When
-            let result = try await sut.swiftFormatConfigPath(atConfigPath: configPath)
-
-            // Then
-            #expect(result == swiftFormatConfigPath)
-        }
+        // Then
+        #expect(result == swiftFormatConfigPath)
     }
 
     @Test("swiftFormatConfigPath - when swift format file does not exist - throws swiftFormatConfigNotFound error")
     func swiftFormatConfigPath_whenSwiftFormatFileDoesNotExist_throwsSwiftFormatConfigNotFound_error() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                layout: single-package
-                modules-path: Modules
-                swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
 
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.swiftFormatConfigPath(atConfigPath: configPath)
-            }
-
-            // Then
-            let expectedPath = (tempPath + ".swift-format").string
-            #expect(error == .swiftFormatConfigNotFound(path: expectedPath))
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.swiftFormatConfigPath(atConfigPath: configPath)
         }
+
+        // Then
+        let expectedPath = (tempPath + ".swift-format").string
+        #expect(error == .swiftFormatConfigNotFound(path: expectedPath))
     }
 
     @Test("swiftFormatConfigPath - when swift-format key is missing - throws swiftFormatConfigPathNotFound error")
     func swiftFormatConfigPath_whenKeyIsMissing_throwsSwiftFormatConfigPathNotFound_error() async throws {
-        try await withDependencies {
-            $0.configClient = .liveValue
-        } operation: {
-            // Given
-            let tempPath = try Path.uniqueTemporary()
-            defer { try? tempPath.delete() }
+        // Given
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
 
-            let configPath = tempPath + "spm-kit-config.yaml"
-            try configPath.write(
-                """
-                modules-path: Modules
-                invalid-swift-format-config-path: .swift-format
-                """
-            )
+        let configPath = tempPath + "spm-kit-config.yaml"
+        try configPath.write(
+            """
+            modules-path: Modules
+            invalid-swift-format-config-path: .swift-format
+            """
+        )
 
-            @Dependency(\.configClient) var sut
-
-            let error = await #expect(throws: ConfigClient.Error.self) {
-                // When
-                _ = try await sut.swiftFormatConfigPath(atConfigPath: configPath)
-            }
-
-            // Then
-            #expect(error == .swiftFormatConfigPathNotFound)
+        let error = await #expect(throws: ConfigClient.Error.self) {
+            // When
+            _ = try await sut.swiftFormatConfigPath(atConfigPath: configPath)
         }
+
+        // Then
+        #expect(error == .swiftFormatConfigPathNotFound)
+    }
+
+    private func writeConfigFixture(
+        at projectPath: Path,
+        layout: ProjectLayout,
+        modulesPath: String = "Modules"
+    ) throws -> Path {
+        let configPath = projectPath + "spm-kit-config.yaml"
+        try configPath.write(
+            """
+            layout: \(layout.rawValue)
+            modules-path: \(modulesPath)
+            swift-format-config-path: .swift-format
+            """
+        )
+        return configPath
     }
 }
 
