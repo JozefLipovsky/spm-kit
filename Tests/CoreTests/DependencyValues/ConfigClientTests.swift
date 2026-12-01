@@ -454,6 +454,46 @@ struct ConfigClientErrorTests {
         #expect(sut.errorDescription == "The modules directory at '/path/to/Modules' could not be found.")
     }
 
+    @Test("errorDescription - with packageManifestNotFound - returns correctly formatted message")
+    func errorDescription_withPackageManifestNotFound_returnsCorrectlyFormattedMessage() {
+        // Given, When
+        let path = "/path/to/Modules/Package.swift"
+        let sut = ConfigClient.Error.packageManifestNotFound(path: path)
+
+        // Then
+        let expectedError =
+            "The 'single-package' layout requires a Package.swift file at '/path/to/Modules/Package.swift'."
+        #expect(sut.errorDescription == expectedError)
+    }
+
+    @Test("errorDescription - with unexpectedRootManifest - returns correctly formatted message")
+    func errorDescription_withUnexpectedRootManifest_returnsCorrectlyFormattedMessage() {
+        // Given, When
+        let path = "/path/to/Modules/Package.swift"
+        let sut = ConfigClient.Error.unexpectedRootManifest(path: path)
+
+        // Then
+        let expectedError = """
+            The 'layered' layout does not allow Package.swift at '/path/to/Modules/Package.swift'.
+            Each layer must contain its own manifest.
+            """
+        #expect(sut.errorDescription == expectedError)
+    }
+
+    @Test("errorDescription - with layerPackagesNotFound - returns correctly formatted message")
+    func errorDescription_withLayerPackagesNotFound_returnsCorrectlyFormattedMessage() {
+        // Given, When
+        let path = "/path/to/Modules"
+        let sut = ConfigClient.Error.layerPackagesNotFound(path: path)
+
+        // Then
+        let expectedError = """
+            The 'layered' layout requires at least one immediate child package directory
+            containing Package.swift in '/path/to/Modules'.
+            """
+        #expect(sut.errorDescription == expectedError)
+    }
+
     @Test("errorDescription - with swiftFormatConfigNotFound - returns correctly formatted message")
     func errorDescription_withSwiftFormatConfigNotFound_returnsCorrectlyFormattedMessage() {
         // Given, When
