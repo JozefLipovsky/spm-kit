@@ -73,7 +73,8 @@ let package = Package(
             name: "CoreTests",
             dependencies: [
                 .target(name: "Core"),
-                .target(name: "TestHelpers")
+                .target(name: "TestHelpers"),
+                .product(name: "DependenciesTestSupport", package: "swift-dependencies")
             ],
             resources: [
                 .copy("_Fixtures")

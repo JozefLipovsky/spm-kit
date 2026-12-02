@@ -26,6 +26,7 @@ struct ConfigFileStub {
         guard generateConfig else { return }
         try (path + "spm-kit-config.yaml").write(
             """
+            layout: single-package
             modules-path: \(modulesPath)
             swift-format-config-path: \(swiftFormatConfigPath)
             """

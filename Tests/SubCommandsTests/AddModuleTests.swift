@@ -6,6 +6,7 @@
 //
 
 import ArgumentParser
+import Dependencies
 import PathKit
 import SubCommands
 import TestHelpers
@@ -371,6 +372,46 @@ struct AddModuleTests {
     }
 
     // MARK: - Run - Error Handling
+
+    @Test(
+        "run() - when structure validation fails - throws before prompts or subprocesses",
+        .addModuleEnvironmentMock()
+    )
+    func run_whenStructureValidationFails_throwsBeforePromptsOrSubprocesses() async throws {
+        // Given
+        let context = try #require(AddModuleExecutionContext.current)
+        let expectedError = ConfigClient.Error.packageManifestNotFound(
+            path: "/fake/path/to/ModulesStub/Package.swift"
+        )
+        var sut = try AddModule.parse([])
+
+        await withDependencies {
+            $0.configClient.modulesPath = { configPath in
+                await context.configClientSpy.recordModulesPath(atConfigPath: configPath.string)
+                throw expectedError
+            }
+        } operation: {
+            // When
+            let error = await #expect(throws: ConfigClient.Error.self) {
+                try await sut.run()
+            }
+
+            // Then
+            #expect(error == expectedError)
+            #expect(await context.configClientSpy.modulesPathConfigPaths?.count == 1)
+            #expect(await context.configClientSpy.swiftFormatConfigPathConfigPaths == nil)
+
+            #expect(await context.nooraClientSpy.textInputs == nil)
+            #expect(await context.nooraClientSpy.productTypeSelections == nil)
+            #expect(await context.nooraClientSpy.testingLibrarySelections == nil)
+            #expect(await context.nooraClientSpy.yesOrNoConfirmations == nil)
+            #expect(await context.nooraClientSpy.dependenciesSelections == nil)
+            #expect(await context.nooraClientSpy.operationProgresses == nil)
+
+            #expect(await context.subprocessClientSpy.runCalls == nil)
+            #expect(await context.subprocessClientSpy.runAndCaptureCalls == nil)
+        }
+    }
 
     @Test(
         "run() - when config file not found - throws config file not found error",
