@@ -13,7 +13,8 @@ import PathKit
 import TestHelpers
 import Testing
 
-@Suite("ConfigClient Tests", .tags(.integration), .dependencies { $0.configClient = .liveValue } )
+// swiftlint:disable type_body_length
+@Suite("ConfigClient Tests", .tags(.integration), .dependencies { $0.configClient = .liveValue })
 struct ConfigClientTests {
     @Dependency(\.configClient) var sut
 
@@ -458,6 +459,7 @@ struct ConfigClientTests {
         #expect(error == .swiftFormatConfigPathNotFound)
     }
 }
+// swiftlint:enable type_body_length
 
 private extension ConfigClientTests {
     enum ConfigMalformation {
