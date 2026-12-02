@@ -5,6 +5,7 @@
 //  Created by Jozef Lipovsky on 2026-06-13.
 //
 
+import Dependencies
 import SubCommands
 import TestHelpers
 import Testing
@@ -85,6 +86,43 @@ struct AddTargetDependenciesTest {
     // MARK: - Run - Error Handling
 
     @Test(
+        "run() - when structure validation fails - throws before prompts or subprocesses",
+        .addTargetDependenciesEnvironmentMock()
+    )
+    func run_whenStructureValidationFails_throwsBeforePromptsOrSubprocesses() async throws {
+        // Given
+        let context = try #require(AddTargetDependenciesExecutionContext.current)
+        let expectedError = ConfigClient.Error.packageManifestNotFound(
+            path: "/fake/path/to/ModulesStub/Package.swift"
+        )
+        var sut = try AddTargetDependencies.parse([])
+
+        await withDependencies {
+            $0.configClient.modulesPath = { configPath in
+                await context.configClientSpy.recordModulesPath(atConfigPath: configPath.string)
+                throw expectedError
+            }
+        } operation: {
+            // When
+            let error = await #expect(throws: ConfigClient.Error.self) {
+                try await sut.run()
+            }
+
+            // Then
+            #expect(error == expectedError)
+            #expect(await context.configClientSpy.modulesPathConfigPaths?.count == 1)
+            #expect(await context.configClientSpy.swiftFormatConfigPathConfigPaths == nil)
+
+            #expect(await context.nooraClientSpy.targetSelections == nil)
+            #expect(await context.nooraClientSpy.dependenciesSelections == nil)
+            #expect(await context.nooraClientSpy.operationProgresses == nil)
+
+            #expect(await context.subprocessClientSpy.runCalls == nil)
+            #expect(await context.subprocessClientSpy.runAndCaptureCalls == nil)
+        }
+    }
+
+    @Test(
         "run() - when package manifest not found - throws targets not found error",
         .addTargetDependenciesEnvironmentMock(subprocessClientStubs: .init(packageDump: Self.emptyPackageJSON))
     )
@@ -136,7 +174,6 @@ struct AddTargetDependenciesErrorTests {
         // Then
         #expect(sut == "Could not find a target named '\(targetName)'.")
     }
-
 
     @Test("errorDescription - with targetsNotFound - returns expected message")
     func errorDescription_withTargetsNotFound_returnsExpectedMessage() {
