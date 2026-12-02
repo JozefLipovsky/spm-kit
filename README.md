@@ -270,6 +270,17 @@ MyProject/
         └── Sources/
 ```
 
+#### Structure validation
+
+Maintenance commands validate the configured structure before proceeding:
+
+- `modules-path` must point to a directory.
+- `single-package` requires a `Package.swift` file directly inside `modules-path`.
+- `layered` forbids `Package.swift` directly inside `modules-path`. Each layer package must be an immediate child directory containing its own `Package.swift` file; discovery is not recursive.
+- Unrelated files and directories are ignored during layer discovery. A layered root with no immediate child packages is rejected.
+
+Validation uses the configured `layout`, not the directory name, and never switches layouts automatically. These checks validate filesystem structure, not manifest contents or dependency policies.
+
 ## Dependencies
 
 spm-kit was built using following open-source libraries:
