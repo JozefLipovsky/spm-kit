@@ -114,6 +114,17 @@ package struct NooraClient: Sendable {
             _ options: [PackageDependency]
         ) async -> PackageDependency = { _, _ in .target(.init(name: "Mock", type: .other)) }
 
+    /// Prompts the user to select a layer package directory.
+    /// - Parameters:
+    ///   - configuration: The configuration for the prompt.
+    ///   - options: The available layer package directories.
+    /// - Returns: The selected layer package.
+    package var layerSelection:
+        @Sendable (
+            _ configuration: NooraPromptConfiguration,
+            _ options: [LayerPackage]
+        ) async throws -> LayerPackage
+
     /// Posts an info message to inform the user about an issue.
     /// - Parameters:
     ///   - message: The message to display.
@@ -174,6 +185,14 @@ extension NooraClient: DependencyKey {
             },
             targetSelection: { configuration, options in
                 targetPrompt(configuration, options: options)
+            },
+            layerSelection: { configuration, options in
+                Noora().singleChoicePrompt(
+                    title: configuration.title,
+                    question: configuration.question,
+                    options: options,
+                    description: configuration.description
+                )
             },
             info: { message in
                 Noora().info(InfoAlert(stringLiteral: message))

@@ -173,13 +173,71 @@ package func runSwiftFormat(
     }
 }
 
+/// Selects a package directory without inspecting or editing its manifest.
+/// - Parameters:
+///   - structure: The validated layout and package directories.
+///   - layer: An optional layer directory name supplied through `--layer`.
+///   - nooraClient: The client used to prompt for an interactive layer choice.
+/// - Returns: The selected package directory.
+/// - Throws: `SubcommandError` if the requested layer is invalid or no layer can be selected.
+func selectPackagePath(
+    in structure: PackageStructure,
+    layer: String?,
+    nooraClient: NooraClient
+) async throws -> Path {
+    var layerPackagePaths: [Path]
+
+    switch structure.layout {
+        case .singlePackage:
+            guard layer == nil else {
+                throw SubcommandError.layerNotSupported
+            }
+
+            return structure.modulesPath
+        case .layered:
+            layerPackagePaths = structure.packagePaths
+    }
+
+    if let layer {
+        guard let packagePath = layerPackagePaths.first(where: { $0.lastComponent == layer }) else {
+            throw SubcommandError.unknownLayer(layer, available: layerPackagePaths.map(\.lastComponent))
+        }
+
+        return packagePath
+    }
+
+    let options = layerPackagePaths.map { LayerPackage(path: $0) }
+    let selection = try await nooraClient.layerSelection(
+        configuration: NooraPromptConfiguration(
+            title: "Layer package",
+            question: "Which layer package would you like to edit?"
+        ),
+        options: options
+    )
+
+    guard options.contains(selection) else {
+        throw SubcommandError.layerRequired(available: layerPackagePaths.map(\.lastComponent))
+    }
+
+    return selection.path
+}
+
 package enum SubcommandError: LocalizedError, Equatable {
     case configFileNotFound
+    case layerNotSupported
+    case unknownLayer(String, available: [String])
+    case layerRequired(available: [String])
 
     package var errorDescription: String? {
         switch self {
             case .configFileNotFound:
                 return "Could not find 'spm-kit-config.yaml'. Ensure you are inside a valid project directory."
+            case .layerNotSupported:
+                return "The --layer option is only available for layered projects."
+            case .unknownLayer(let layer, let available):
+                return "Unknown layer '\(layer)'. Available layers: \(available.joined(separator: ", "))."
+            case .layerRequired(let available):
+                return "Select a layer with --layer. Available layers: \(available.joined(separator: ", "))."
         }
     }
 }
