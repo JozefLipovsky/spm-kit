@@ -62,7 +62,7 @@ package struct NooraClient: Sendable {
 
     /// A closure type representing an asynchronous operation that can report progress updates.
     /// - Parameter task: A closure that accepts a progress message string and can throw errors.
-    package typealias Operation = @Sendable (_ task: @escaping @Sendable (String) -> ()) async throws -> any Sendable
+    package typealias Operation = @Sendable (_ task: @escaping @Sendable (String) -> Void) async throws -> any Sendable
 
     /// Executes an operation while presenting a progress spinner.
     /// - Parameters:
@@ -78,7 +78,7 @@ package struct NooraClient: Sendable {
             _ successMessage: String,
             _ errorMessage: String,
             _ operation: @escaping Operation
-        ) async throws -> any Sendable = { _, _ , _, _ in () }
+        ) async throws -> any Sendable = { _, _, _, _ in () }
 
     /// Prompts the user with a yes/no choice.
     /// If `shouldSkip` is `true`, it returns `false` immediately without prompting the user.
