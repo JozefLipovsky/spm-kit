@@ -14,17 +14,17 @@ import Yams
 /// A client for retrieving project configuration values from the 'spm-kit-config.yaml' file.
 @DependencyClient
 package struct ConfigClient: Sendable {
-    /// Retrieves the project layout from the configuration file.
-    /// - Parameters:
-    ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
-    /// - Returns: The project layout specified in the configuration file.
-    package var layout: @Sendable (_ atConfigPath: Path) async throws -> ProjectLayout
-
     /// Resolves the modules directory and validates its structure against the configured layout.
     /// - Parameters:
     ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
     /// - Returns: The absolute path to the modules directory.
     package var modulesPath: @Sendable (_ atConfigPath: Path) async throws -> Path
+
+    /// Resolves the package directories and validates their structure without evaluating their manifests.
+    /// - Parameters:
+    ///   - configPath: The absolute path to the 'spm-kit-config.yaml' file.
+    /// - Returns: The configured layout, modules directory, and package directories.
+    package var packageStructure: @Sendable (_ atConfigPath: Path) async throws -> PackageStructure
 
     /// Retrieves the path to the Swift format configuration file from the configuration file.
     /// - Parameters:
@@ -37,12 +37,13 @@ extension ConfigClient: DependencyKey {
     /// The live implementation of `ConfigClient`.
     package static var liveValue: Self {
         Self(
-            layout: { configPath in
-                try projectConfig(at: configPath).layout
-            },
             modulesPath: { configPath in
                 let config = try projectConfig(at: configPath)
-                return try config.modulesPath(configPath: configPath)
+                return try config.packageStructure(configPath: configPath).modulesPath
+            },
+            packageStructure: { configPath in
+                let config = try projectConfig(at: configPath)
+                return try config.packageStructure(configPath: configPath)
             },
             swiftFormatConfigPath: { configPath in
                 let config = try projectConfig(at: configPath)
@@ -121,35 +122,38 @@ package extension ConfigClient {
 }
 
 private extension ConfigClient.ProjectConfig {
-    func modulesPath(configPath: Path) throws -> Path {
-        let modulesPath = configPath.parent() + self.modulesPath
+    func packageStructure(configPath: Path) throws -> PackageStructure {
+        let modulesPath = configPath.parent() + modulesPath
         guard modulesPath.isDirectory else {
             throw ConfigClient.Error.modulesDirectoryNotFound(path: modulesPath.string)
         }
 
-        let manifestPath = modulesPath + "Package.swift"
+        let packagePaths: [Path]
 
         switch layout {
             case .singlePackage:
+                let manifestPath = modulesPath + "Package.swift"
                 guard manifestPath.isFile else {
                     throw ConfigClient.Error.packageManifestNotFound(path: manifestPath.string)
                 }
+                packagePaths = [modulesPath]
 
             case .layered:
-                guard !manifestPath.exists else {
-                    throw ConfigClient.Error.unexpectedRootManifest(path: manifestPath.string)
+                let unexpectedRootManifestPath = modulesPath + "Package.swift"
+                guard !unexpectedRootManifestPath.exists else {
+                    throw ConfigClient.Error.unexpectedRootManifest(path: unexpectedRootManifestPath.string)
                 }
 
-                let hasLayerPackages = try modulesPath.children().contains {
-                    $0.isDirectory && ($0 + "Package.swift").isFile
-                }
+                packagePaths = try modulesPath.children()
+                    .filter { $0.isDirectory && ($0 + "Package.swift").isFile }
+                    .sorted { $0.lastComponent < $1.lastComponent }
 
-                guard hasLayerPackages else {
+                guard !packagePaths.isEmpty else {
                     throw ConfigClient.Error.layerPackagesNotFound(path: modulesPath.string)
                 }
         }
 
-        return modulesPath
+        return .init(layout: layout, modulesPath: modulesPath, packagePaths: packagePaths)
     }
 
     func swiftFormatConfigPath(configPath: Path) throws -> Path {

@@ -18,8 +18,8 @@ import Testing
 struct ConfigClientTests {
     @Dependency(\.configClient) var sut
 
-    @Test("layout - when key is missing - throws layoutNotFound error")
-    func layout_whenKeyIsMissing_throwsLayoutNotFoundError() async throws {
+    @Test("packageStructure - when layout key is missing - throws layoutNotFound error")
+    func packageStructure_whenLayoutKeyIsMissing_throwsLayoutNotFoundError() async throws {
         // Given
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
@@ -28,45 +28,15 @@ struct ConfigClientTests {
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
-            _ = try await sut.layout(atConfigPath: configPath)
+            _ = try await sut.packageStructure(atConfigPath: configPath)
         }
 
         // Then
         #expect(error == .layoutNotFound)
     }
 
-    @Test("layout - with single-package config - returns single-package layout")
-    func layout_withSinglePackageConfig_returnsSinglePackageLayout() async throws {
-        // Given
-        let tempPath = try Path.uniqueTemporary()
-        defer { try? tempPath.delete() }
-
-        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
-
-        // When
-        let result = try await sut.layout(atConfigPath: configPath)
-
-        // Then
-        #expect(result == .singlePackage)
-    }
-
-    @Test("layout - with layered config - returns layered layout")
-    func layout_withLayeredConfig_returnsLayeredLayout() async throws {
-        // Given
-        let tempPath = try Path.uniqueTemporary()
-        defer { try? tempPath.delete() }
-
-        let configPath = try writeConfigFixture(at: tempPath, layout: .layered, modulesPath: "Layers")
-
-        // When
-        let result = try await sut.layout(atConfigPath: configPath)
-
-        // Then
-        #expect(result == .layered)
-    }
-
-    @Test("layout - with unsupported value - throws initializationFailed error")
-    func layout_withUnsupportedValue_throwsInitializationFailedError() async throws {
+    @Test("packageStructure - with unsupported layout value - throws initializationFailed error")
+    func packageStructure_withUnsupportedLayoutValue_throwsInitializationFailedError() async throws {
         // Given
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
@@ -75,7 +45,7 @@ struct ConfigClientTests {
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
-            _ = try await sut.layout(atConfigPath: configPath)
+            _ = try await sut.packageStructure(atConfigPath: configPath)
         }
 
         // Then
@@ -87,8 +57,8 @@ struct ConfigClientTests {
         }
     }
 
-    @Test("layout - with null value - throws initializationFailed error")
-    func layout_withNullValue_throwsInitializationFailedError() async throws {
+    @Test("packageStructure - with null layout value - throws initializationFailed error")
+    func packageStructure_withNullLayoutValue_throwsInitializationFailedError() async throws {
         // Given
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
@@ -97,7 +67,7 @@ struct ConfigClientTests {
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
-            _ = try await sut.layout(atConfigPath: configPath)
+            _ = try await sut.packageStructure(atConfigPath: configPath)
         }
 
         // Then
@@ -109,8 +79,8 @@ struct ConfigClientTests {
         }
     }
 
-    @Test("layout - when YAML is malformed - throws initializationFailed error")
-    func layout_whenYAMLIsMalformed_throwsInitializationFailedError() async throws {
+    @Test("packageStructure - when YAML is malformed - throws initializationFailed error")
+    func packageStructure_whenYAMLIsMalformed_throwsInitializationFailedError() async throws {
         // Given
         let tempPath = try Path.uniqueTemporary()
         defer { try? tempPath.delete() }
@@ -119,7 +89,7 @@ struct ConfigClientTests {
 
         let error = await #expect(throws: ConfigClient.Error.self) {
             // When
-            _ = try await sut.layout(atConfigPath: configPath)
+            _ = try await sut.packageStructure(atConfigPath: configPath)
         }
 
         // Then
@@ -129,6 +99,44 @@ struct ConfigClientTests {
             default:
                 Issue.record("Expected initializationFailed error.")
         }
+    }
+
+    @Test("packageStructure - with single-package layout - returns only the configured modules directory")
+    func packageStructure_withSinglePackageLayout_returnsOnlyModulesDirectory() async throws {
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage, modulesPath: "Layers")
+        let modulesPath = tempPath + "Layers"
+        try modulesPath.mkpath()
+        try (modulesPath + "Package.swift").write("")
+
+        let result = try await sut.packageStructure(atConfigPath: configPath)
+
+        #expect(result.layout == .singlePackage)
+        #expect(result.modulesPath == modulesPath)
+        #expect(result.packagePaths == [modulesPath])
+    }
+
+    @Test("packageStructure - with layered layout - returns child packages sorted by name")
+    func packageStructure_withLayeredLayout_returnsSortedChildPackages() async throws {
+        let tempPath = try Path.uniqueTemporary()
+        defer { try? tempPath.delete() }
+
+        let configPath = try writeConfigFixture(at: tempPath, layout: .layered, modulesPath: "Libraries")
+        let modulesPath = tempPath + "Libraries"
+        let featuresPath = modulesPath + "Features"
+        let corePath = modulesPath + "Core"
+        try featuresPath.mkpath()
+        try (featuresPath + "Package.swift").write("")
+        try corePath.mkpath()
+        try (corePath + "Package.swift").write("")
+
+        let result = try await sut.packageStructure(atConfigPath: configPath)
+
+        #expect(result.layout == .layered)
+        #expect(result.modulesPath == modulesPath)
+        #expect(result.packagePaths == [corePath, featuresPath])
     }
 
     @Test("modulesPath - with valid config - returns absolute path to modules directory")
@@ -239,47 +247,6 @@ struct ConfigClientTests {
         // Then
         let expectedPath = (modulesPath + "Package.swift").string
         #expect(error == .packageManifestNotFound(path: expectedPath))
-    }
-
-    @Test("modulesPath - when single-package contains only a child package - throws packageManifestNotFound error")
-    func modulesPath_whenSinglePackageContainsOnlyAChildPackage_throwsPackageManifestNotFoundError() async throws {
-        // Given
-        let tempPath = try Path.uniqueTemporary()
-        defer { try? tempPath.delete() }
-
-        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
-        let modulesPath = tempPath + "Modules"
-        let childPath = modulesPath + "Core"
-        try childPath.mkpath()
-        try (childPath + "Package.swift").write("")
-
-        let error = await #expect(throws: ConfigClient.Error.self) {
-            // When
-            _ = try await sut.modulesPath(atConfigPath: configPath)
-        }
-
-        // Then
-        let expectedPath = (modulesPath + "Package.swift").string
-        #expect(error == .packageManifestNotFound(path: expectedPath))
-    }
-
-    @Test("modulesPath - when single-package manifest is a directory - throws packageManifestNotFound error")
-    func modulesPath_whenSinglePackageManifestIsADirectory_throwsPackageManifestNotFoundError() async throws {
-        // Given
-        let tempPath = try Path.uniqueTemporary()
-        defer { try? tempPath.delete() }
-
-        let configPath = try writeConfigFixture(at: tempPath, layout: .singlePackage)
-        let manifestPath = tempPath + "Modules/Package.swift"
-        try manifestPath.mkpath()
-
-        let error = await #expect(throws: ConfigClient.Error.self) {
-            // When
-            _ = try await sut.modulesPath(atConfigPath: configPath)
-        }
-
-        // Then
-        #expect(error == .packageManifestNotFound(path: manifestPath.string))
     }
 
     @Test("modulesPath - with valid layered structure and unrelated entries - returns modules root")
