@@ -1,0 +1,3 @@
+layout: layered
+modules-path: ./Layers
+swift-format-config-path: ../../.swift-format
