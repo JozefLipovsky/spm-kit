@@ -210,7 +210,7 @@ func selectPackagePath(
     let selection = try await nooraClient.layerSelection(
         configuration: NooraPromptConfiguration(
             title: "Layer package",
-            question: "Which layer package would you like to edit?"
+            question: "Which layer should contain this module?"
         ),
         options: options
     )

@@ -25,8 +25,8 @@ package extension LayerPackage {
     }
 
     /// CustomStringConvertible
-    /// The manifest path displayed in the layer picker.
+    /// The layer directory name displayed in the layer picker.
     var description: String {
-        (path + "Package.swift").string
+        path.lastComponent
     }
 }

@@ -20,10 +20,10 @@ struct LayerPackageTests {
         #expect(sut.path == path)
     }
 
-    @Test("description - with package directory - returns manifest path")
-    func description_withPackageDirectory_returnsManifestPath() {
+    @Test("description - with package directory - returns layer name")
+    func description_withPackageDirectory_returnsLayerName() {
         let sut = LayerPackage(path: Path("/project/Libraries/Core"))
 
-        #expect(sut.description == "/project/Libraries/Core/Package.swift")
+        #expect(sut.description == "Core")
     }
 }
