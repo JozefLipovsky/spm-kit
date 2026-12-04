@@ -11,8 +11,7 @@ import PathKit
 import System
 
 /// Finds the `spm-kit-config.yaml` file by searching the given path and its ancestors.
-/// - Parameters:
-///   - currentPath: The path to start searching from.
+/// - Parameter currentPath: The path to start searching from.
 /// - Returns: The resolved config file path.
 /// - Throws: `SubcommandError.configFileNotFound` if no config file is found.
 package func configPath(currentPath: Path) throws -> Path {
@@ -65,6 +64,7 @@ package func packageGraphDependencies(
 ///   - nooraClient: The Noora client for displaying progress.
 ///   - subprocessClient: The subprocess client for executing Swift CLI commands.
 /// - Returns: An array of target dependencies.
+/// - Throws: An error if the command fails or decoding fails.
 package func parseTargetDependencies(
     modulesPath: String,
     nooraClient: NooraClient,
