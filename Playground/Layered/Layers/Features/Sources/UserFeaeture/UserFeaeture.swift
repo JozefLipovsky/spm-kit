@@ -1,7 +1,7 @@
-import SwiftUI
-import SharedViews
 import PersistanceStore
 import ProviderSync
+import SharedViews
+import SwiftUI
 
 public struct UserFeaeture {
     public let name: String

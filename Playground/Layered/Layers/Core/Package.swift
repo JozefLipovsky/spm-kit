@@ -12,14 +12,14 @@ let package = Package(
     products: [
         .library(name: "DTOs", targets: ["DTOs"]),
         .library(name: "SharedViews", targets: ["SharedViews"]),
-        .library(name: "DesignSystem", targets: ["DesignSystem"]),
+        .library(name: "DesignSystem", targets: ["DesignSystem"])
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.3"),
+        .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.3")
     ],
     targets: [
         .target(name: "DTOs"),
         .target(name: "SharedViews"),
-        .target(name: "DesignSystem"),
+        .target(name: "DesignSystem")
     ]
 )

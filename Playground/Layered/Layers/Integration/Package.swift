@@ -11,18 +11,21 @@ let package = Package(
     ],
     products: [
         .library(name: "ProviderSync", targets: ["ProviderSync"]),
-        .library(name: "PersistanceStore", targets: ["PersistanceStore"]),
+        .library(name: "PersistanceStore", targets: ["PersistanceStore"])
     ],
     dependencies: [
         .package(path: "../Core"),
         .package(url: "https://github.com/pointfreeco/swift-dependencies.git", from: "1.17.1"),
         .package(url: "https://github.com/pointfreeco/swift-sharing.git", from: "2.10.1"),
-        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.6"),
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.6")
     ],
     targets: [
         .target(name: "ProviderSync"),
-        .target(name: "PersistanceStore", dependencies: [
-            .product(name: "DTOs", package: "Core"),
-        ]),
+        .target(
+            name: "PersistanceStore",
+            dependencies: [
+                .product(name: "DTOs", package: "Core")
+            ]
+        )
     ]
 )

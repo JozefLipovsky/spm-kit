@@ -11,11 +11,11 @@ let package = Package(
     ],
     products: [
         .library(name: "HomeFeature", targets: ["HomeFeature"]),
-        .library(name: "UserFeaeture", targets: ["UserFeaeture"]),
+        .library(name: "UserFeaeture", targets: ["UserFeaeture"])
     ],
     dependencies: [
         .package(path: "../Integration"),
-        .package(path: "../Core"),
+        .package(path: "../Core")
     ],
     targets: [
         .target(name: "HomeFeature"),
@@ -23,14 +23,17 @@ let package = Package(
             name: "HomeFeatureTests",
             dependencies: ["HomeFeature"]
         ),
-        .target(name: "UserFeaeture", dependencies: [
-            .product(name: "SharedViews", package: "Core"),
-            .product(name: "PersistanceStore", package: "Integration"),
-            .product(name: "ProviderSync", package: "Integration"),
-        ]),
+        .target(
+            name: "UserFeaeture",
+            dependencies: [
+                .product(name: "SharedViews", package: "Core"),
+                .product(name: "PersistanceStore", package: "Integration"),
+                .product(name: "ProviderSync", package: "Integration")
+            ]
+        ),
         .testTarget(
             name: "UserFeaetureTests",
             dependencies: ["UserFeaeture"]
-        ),
+        )
     ]
 )

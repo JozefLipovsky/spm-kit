@@ -1,5 +1,5 @@
-import SwiftUI
 import HomeFeature
+import SwiftUI
 import UserFeaeture
 
 public struct AppRoot {

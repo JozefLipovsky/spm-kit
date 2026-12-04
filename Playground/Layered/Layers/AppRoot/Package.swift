@@ -10,16 +10,19 @@ let package = Package(
         .macOS(.v26)
     ],
     products: [
-        .library(name: "AppRoot", targets: ["AppRoot"]),
+        .library(name: "AppRoot", targets: ["AppRoot"])
     ],
     dependencies: [
-        .package(path: "../Features"),
+        .package(path: "../Features")
     ],
     targets: [
-        .target(name: "AppRoot",dependencies: [
-            .product(name: "HomeFeature", package: "Features"),
-            .product(name: "UserFeaeture", package: "Features"),
-        ]),
-        .testTarget(name: "AppRootTests"),
+        .target(
+            name: "AppRoot",
+            dependencies: [
+                .product(name: "HomeFeature", package: "Features"),
+                .product(name: "UserFeaeture", package: "Features")
+            ]
+        ),
+        .testTarget(name: "AppRootTests")
     ]
 )
