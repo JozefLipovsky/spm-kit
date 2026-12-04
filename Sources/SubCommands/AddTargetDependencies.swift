@@ -100,7 +100,7 @@ private extension AddTargetDependencies {
         targetName: String?
     ) async throws -> (target: PackageDependency, moduleTargets: [PackageDependency]) {
         let targets = try await parseTargetDependencies(
-            modulesPath: modulesPath.string,
+            packagePath: modulesPath.string,
             nooraClient: nooraClient,
             subprocessClient: subprocessClient
         )
@@ -137,10 +137,8 @@ private extension AddTargetDependencies {
         nooraClient: NooraClient,
         subprocessClient: SubprocessClient,
     ) async throws -> [PackageDependency] {
-        let path = modulesPath.string
-
         let products = try await parseProductDependencies(
-            modulesPath: path,
+            packagePath: modulesPath.string,
             nooraClient: nooraClient,
             subprocessClient: subprocessClient
         )

@@ -58,15 +58,15 @@ package func packageGraphDependencies(
     return try JSONDecoder().decode(PackageGraphDependencies.self, from: output)
 }
 
-/// Parses all target dependencies from the current project's Package.swift.
+/// Parses target dependencies only from the supplied package's Package.swift.
 /// - Parameters:
-///   - modulesPath: The path to the modules directory.
+///   - packagePath: The path to the package directory.
 ///   - nooraClient: The Noora client for displaying progress.
 ///   - subprocessClient: The subprocess client for executing Swift CLI commands.
 /// - Returns: An array of target dependencies.
 /// - Throws: An error if the command fails or decoding fails.
 package func parseTargetDependencies(
-    modulesPath: String,
+    packagePath: String,
     nooraClient: NooraClient,
     subprocessClient: SubprocessClient
 ) async throws -> [PackageDependency] {
@@ -75,21 +75,21 @@ package func parseTargetDependencies(
         successMessage: "Target dependencies parsed",
         errorMessage: "Target dependencies parse failed"
     ) { _ in
-        let path = Path(modulesPath)
+        let path = Path(packagePath)
         let packageJSON = try await packageJSON(atPath: path, subprocessClient: subprocessClient)
         return packageJSON.targets.map { PackageDependency.target($0) }.sorted()
     } as? [PackageDependency] ?? []
 }
 
-/// Parses all product dependencies from external packages in the project's dependency graph.
+/// Parses product dependencies from packages in the supplied package's dependency graph.
 /// - Parameters:
-///   - modulesPath: The path to the modules directory.
+///   - packagePath: The path to the package directory.
 ///   - nooraClient: The Noora client for displaying progress.
 ///   - subprocessClient: The subprocess client for executing Swift CLI commands.
 /// - Returns: An array of product dependencies from external packages.
 /// - Throws: An error if the command fails or decoding fails.
 package func parseProductDependencies(
-    modulesPath: String,
+    packagePath: String,
     nooraClient: NooraClient,
     subprocessClient: SubprocessClient
 ) async throws -> [PackageDependency] {
@@ -98,7 +98,7 @@ package func parseProductDependencies(
         successMessage: "Product dependencies parsed",
         errorMessage: "Product dependencies parse failed"
     ) { _ in
-        let path = Path(modulesPath)
+        let path = Path(packagePath)
         let dependencies = try await packageGraphDependencies(atPath: path, subprocessClient: subprocessClient)
 
         var productDependencies: [PackageDependency] = []

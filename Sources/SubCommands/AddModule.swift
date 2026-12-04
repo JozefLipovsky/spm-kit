@@ -218,13 +218,13 @@ private extension AddModule {
         let path = modulesPath.string
 
         let targets = try await parseTargetDependencies(
-            modulesPath: path,
+            packagePath: path,
             nooraClient: nooraClient,
             subprocessClient: subprocessClient
         )
 
         let products = try await parseProductDependencies(
-            modulesPath: path,
+            packagePath: path,
             nooraClient: nooraClient,
             subprocessClient: subprocessClient
         )
