@@ -178,12 +178,14 @@ package func runSwiftFormat(
 ///   - structure: The validated layout and package directories.
 ///   - layer: An optional layer directory name supplied through `--layer`.
 ///   - nooraClient: The client used to prompt for an interactive layer choice.
+///   - configuration: The command-specific layer prompt configuration.
 /// - Returns: The selected package directory.
 /// - Throws: `SubcommandError` if the requested layer is invalid or no layer can be selected.
 func selectPackagePath(
     in structure: PackageStructure,
     layer: String?,
-    nooraClient: NooraClient
+    nooraClient: NooraClient,
+    configuration: NooraPromptConfiguration
 ) async throws -> Path {
     var layerPackagePaths: [Path]
 
@@ -208,10 +210,7 @@ func selectPackagePath(
 
     let options = layerPackagePaths.map { LayerPackage(path: $0) }
     let selection = await nooraClient.layerSelection(
-        configuration: NooraPromptConfiguration(
-            title: "Layer package",
-            question: "Which layer should contain this module?"
-        ),
+        configuration: configuration,
         options: options
     )
 

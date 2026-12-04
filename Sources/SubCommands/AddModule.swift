@@ -34,6 +34,9 @@ package struct AddModule: AsyncParsableCommand {
     @Option(help: "The testing library to use for the module.")
     var testingLibrary: TestingLibrary?
 
+    @OptionGroup
+    var layerOptions: LayerOptions
+
     package init() {}
 
     package mutating func run() async throws {
@@ -44,19 +47,28 @@ package struct AddModule: AsyncParsableCommand {
 
         let currentPath = try pathClient.current()
         let configPath = try configPath(currentPath: currentPath)
-        let modulesPath = try await configClient.modulesPath(atConfigPath: configPath)
+        let structure = try await configClient.packageStructure(atConfigPath: configPath)
         let swiftFormatConfigPath = try await configClient.swiftFormatConfigPath(atConfigPath: configPath)
 
         let moduleName = await moduleName(nooraClient: nooraClient)
         let productType = await productType(nooraClient: nooraClient)
         let testingLibrary = await testingLibrary(nooraClient: nooraClient)
+        let packagePath = try await selectPackagePath(
+            in: structure,
+            layer: layerOptions.layer,
+            nooraClient: nooraClient,
+            configuration: NooraPromptConfiguration(
+                title: "Layer package",
+                question: "Which layer should contain this module?"
+            )
+        )
         let shouldSelectDependencies = await shouldSelectDependencies(nooraClient: nooraClient)
         var targetDependencies: [PackageDependency] = []
         var testTargetDependencies: [PackageDependency] = []
 
         if shouldSelectDependencies {
             let availableDependencies = try await availableDependencies(
-                modulesPath: modulesPath,
+                modulesPath: packagePath,
                 nooraClient: nooraClient,
                 subprocessClient: subprocessClient
             )
@@ -78,7 +90,7 @@ package struct AddModule: AsyncParsableCommand {
         }
 
         try await addTarget(
-            at: modulesPath,
+            at: packagePath,
             moduleName: moduleName,
             productType: productType,
             testingLibrary: testingLibrary,
@@ -89,7 +101,7 @@ package struct AddModule: AsyncParsableCommand {
         )
 
         try await addProduct(
-            at: modulesPath,
+            at: packagePath,
             moduleName: moduleName,
             productType: productType,
             subprocessClient: subprocessClient,

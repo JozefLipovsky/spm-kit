@@ -25,6 +25,9 @@ package struct AddTargetDependencies: AsyncParsableCommand {
     @Argument(help: "The name of the target to which dependencies will be added.")
     var targetName: String?
 
+    @OptionGroup
+    var layerOptions: LayerOptions
+
     package init() {}
 
     package mutating func run() async throws {
@@ -35,11 +38,20 @@ package struct AddTargetDependencies: AsyncParsableCommand {
 
         let currentPath = try pathClient.current()
         let configPath = try configPath(currentPath: currentPath)
-        let modulesPath = try await configClient.modulesPath(atConfigPath: configPath)
+        let structure = try await configClient.packageStructure(atConfigPath: configPath)
+        let packagePath = try await selectPackagePath(
+            in: structure,
+            layer: layerOptions.layer,
+            nooraClient: nooraClient,
+            configuration: NooraPromptConfiguration(
+                title: "Layer package",
+                question: "Which layer contains the target?"
+            )
+        )
         let swiftFormatConfigPath = try await configClient.swiftFormatConfigPath(atConfigPath: configPath)
 
         let (selectedTarget, moduleTargets) = try await selectedTarget(
-            modulesPath: modulesPath,
+            modulesPath: packagePath,
             nooraClient: nooraClient,
             subprocessClient: subprocessClient,
             targetName: targetName
@@ -48,7 +60,7 @@ package struct AddTargetDependencies: AsyncParsableCommand {
         let dependencies = try await selectedDependencies(
             target: selectedTarget,
             moduleTargets: moduleTargets,
-            modulesPath: modulesPath,
+            modulesPath: packagePath,
             nooraClient: nooraClient,
             subprocessClient: subprocessClient
         )
@@ -56,12 +68,12 @@ package struct AddTargetDependencies: AsyncParsableCommand {
         try await addTargetDependencies(
             dependencies,
             to: selectedTarget.name,
-            at: modulesPath,
+            at: packagePath,
             subprocessClient: subprocessClient
         )
 
         try await runSwiftFormat(
-            at: modulesPath,
+            at: packagePath,
             swiftFormatConfigPath: swiftFormatConfigPath,
             subprocessClient: subprocessClient,
             nooraClient: nooraClient
