@@ -123,7 +123,7 @@ package struct NooraClient: Sendable {
         @Sendable (
             _ configuration: NooraPromptConfiguration,
             _ options: [LayerPackage]
-        ) async throws -> LayerPackage
+        ) async -> LayerPackage = { _, _ in .init(path: "/Mock") }
 
     /// Posts an info message to inform the user about an issue.
     /// - Parameters:

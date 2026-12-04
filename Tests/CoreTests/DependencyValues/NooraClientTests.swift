@@ -5,10 +5,11 @@
 //  Created by Jozef Lipovsky on 2025-12-07.
 //
 
-import Foundation
 import Core
 import Dependencies
+import Foundation
 import Noora
+import PathKit
 import TestHelpers
 import Testing
 
@@ -153,6 +154,33 @@ struct NooraClientTests {
         }
     }
 
+    @Test("layerSelection - returns selected layer from options")
+    func layerSelection_returnsSelectedLayerFromOptions() async {
+        await withDependencies {
+            $0.nooraClient = .liveValue
+            $0.nooraClient.layerSelection = { _, options in options[1] }
+        } operation: {
+            // Given
+            @Dependency(\.nooraClient) var sut
+            let configStub = NooraPromptConfiguration(
+                title: "Layer package",
+                question: "Which layer should contain this module?"
+            )
+            let optionsStub: [LayerPackage] = [
+                LayerPackage(path: Path("/project/Layers/Core")),
+                LayerPackage(path: Path("/project/Layers/Features")),
+                LayerPackage(path: Path("/project/Layers/Integration"))
+            ]
+
+            // When
+            let output = await sut.layerSelection(configuration: configStub, options: optionsStub)
+
+            // Then
+            #expect(output == optionsStub[1])
+            #expect(output.path == Path("/project/Layers/Features"))
+        }
+    }
+
     @Test("targetSelection - returns selected target from options")
     func targetSelection_returnsSelectedTargetFromOptions() async throws {
         try await withDependencies {
@@ -165,7 +193,7 @@ struct NooraClientTests {
             let optionsStub: [PackageDependency] = [
                 try .targetStub(name: "TargetA"),
                 try .targetStub(name: "TargetB"),
-                try .targetStub(name: "TargetC"),
+                try .targetStub(name: "TargetC")
             ]
 
             // When

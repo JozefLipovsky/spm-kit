@@ -207,7 +207,7 @@ func selectPackagePath(
     }
 
     let options = layerPackagePaths.map { LayerPackage(path: $0) }
-    let selection = try await nooraClient.layerSelection(
+    let selection = await nooraClient.layerSelection(
         configuration: NooraPromptConfiguration(
             title: "Layer package",
             question: "Which layer should contain this module?"
